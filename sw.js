@@ -1,11 +1,11 @@
 // Offline cache for the Costa Rica trip app.
 // The page itself: network first (so updates arrive), cached copy when offline.
 // Icons and fonts: cache first.
-const CACHE = 'cr-trip-v5';
+const CACHE = 'cr-trip-v6';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const isPage = req.mode === 'navigate' || req.url.endsWith('/index.html');
   if (isPage) {
-    e.respondWith(fetch(req)
+    e.respondWith(fetch(req, { cache: 'no-cache' })   // always ask GitHub for the newest page, never a stale browser copy
       .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); return res; })
       .catch(() => caches.match('index.html')));
     return;
