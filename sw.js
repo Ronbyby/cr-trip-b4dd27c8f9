@@ -1,7 +1,7 @@
 // Offline cache for the Costa Rica trip app.
 // The page itself: network first (so updates arrive), cached copy when offline.
 // Icons and fonts: cache first.
-const CACHE = 'cr-trip-v2';
+const CACHE = 'cr-trip-v3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
