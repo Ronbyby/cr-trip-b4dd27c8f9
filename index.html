@@ -39,6 +39,7 @@ label input{width:20px;height:20px;accent-color:#ff7a1a}
   <button id="go" type="submit">Unlock</button>
   <p style="margin:14px 0 0;font-size:14px">You only need it once on each phone.</p>
   <div id="err" role="alert"></div>
+  <div id="why" style="margin-top:18px;font-size:13px;opacity:.6"></div>
 </form>
 <script>
 {
@@ -53,8 +54,12 @@ async function keyFrom(pw) {
 }
 async function open(key) {
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(DATA.iv) }, key, b64(DATA.ct));
-  const html = new TextDecoder().decode(plain);
-  document.open(); document.write(html); document.close();
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(plain), 'text/html');
+  // Swap in the app's head and body, then run its scripts in order (no document.write, which iOS handles differently).
+  const scripts = [...doc.querySelectorAll('script')].map(x => { x.remove(); return x.textContent; });
+  document.head.replaceWith(document.adoptNode(doc.head));
+  document.body.replaceWith(document.adoptNode(doc.body));
+  for (const code of scripts) { const el = document.createElement('script'); el.textContent = code; document.body.appendChild(el); }
 }
 // The unlock is kept in two places (localStorage and IndexedDB) so one being cleared doesn't lock people out.
 const idb = (mode, fn) => new Promise((res, rej) => {
@@ -78,14 +83,18 @@ async function forgetKey() {
   try { localStorage.removeItem(KEY); } catch (_) {}
   try { await idb('readwrite', st => st.delete(KEY)); } catch (_) {}
 }
+const why = t => { const el = document.getElementById('why'); if (el) el.textContent = t; };
 async function tryRemembered() {
   const raw = await loadKey();
-  if (!raw) { document.body.style.visibility = ''; return; }
+  let mode = 'browser';
+  try { if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) mode = 'home screen'; } catch (_) {}
+  if (!raw) { why('Status: no saved unlock on this ' + mode + ' yet'); document.body.style.visibility = ''; return; }
   try {
     const key = await crypto.subtle.importKey('raw', b64(raw), 'AES-GCM', false, ['decrypt']);
     await open(key);
   } catch (e) {
     if (e && e.name === 'OperationError') await forgetKey();   // only a wrong key is forgotten
+    why('Status: saved unlock found but did not open (' + (e && e.name) + ': ' + (e && e.message) + ')');
     document.body.style.visibility = '';
   }
 }
